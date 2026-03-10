@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>论文搜索测试</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: linear-gradient(to bottom, #f0f2f5, #ffffff);
+            height: 100vh;
+        }
+        
+        #app {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        
+        header {
+            background: white;
+            padding: 16px 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border-bottom: 1px solid #e8e8e8;
+        }
+        
+        header h1 {
+            margin: 0;
+            font-size: 20px;
+            color: #213547;
+        }
+        
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .message {
+            display: flex;
+            gap: 12px;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .message.user {
+            justify-content: flex-end;
+        }
+        
+        .message-content {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            word-break: break-word;
+            line-height: 1.5;
+        }
+        
+        .message.user .message-content {
+            background: #1890ff;
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+        
+        .message.assistant .message-content {
+            background: white;
+            color: #213547;
+            border: 1px solid #e8e8e8;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        
+        .papers {
+            margin-top: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .paper {
+            background: #fafafa;
+            border: 1px solid #e8e8e8;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .paper-title {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #213547;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        
+        .paper-date {
+            font-size: 12px;
+            color: #999;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        
+        .paper-authors {
+            color: #666;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+        
+        .paper-abstract {
+            color: #555;
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+        
+        .paper-score {
+            display: inline-block;
+            background: #f6ffed;
+            color: #52c41a;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+        
+        footer {
+            background: white;
+            padding: 16px 24px;
+            border-top: 1px solid #e8e8e8;
+            box-shadow: 0 -2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        input {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1px solid #d9d9d9;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: #1890ff;
+            box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.1);
+        }
+        
+        button {
+            padding: 10px 20px;
+            background: #1890ff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        
+        button:hover {
+            background: #40a9ff;
+        }
+        
+        button:active {
+            background: #096dd9;
+        }
+        
+        button:disabled {
+            background: #d9d9d9;
+            cursor: not-allowed;
+        }
+        
+        .examples {
+            text-align: center;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .tag {
+            display: inline-block;
+            background: #e6f7ff;
+            color: #1890ff;
+            padding: 4px 12px;
+            border-radius: 4px;
+            margin: 4px 4px 4px 0;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .tag:hover {
+            background: #bae7ff;
+        }
+        
+        .loading {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            color: #666;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #1890ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <header>
+            <h1>🔬 Real-Time Paper Reviewer</h1>
+        </header>
+        <div class="messages" id="messages">
+            <div class="message assistant">
+                <div class="message-content">
+                    你好！我是 AI 论文助手 🔬<br><br>请告诉我你感兴趣的研究方向或关键词，我会帮你找到最相关的论文。
+                </div>
+            </div>
+        </div>
+        <footer>
+            <div class="input-group">
+                <input 
+                    id="input" 
+                    type="text" 
+                    placeholder="输入研究方向或关键词，如：transformer、深度学习、NLP..."
+                    onkeypress="handleKeyPress(event)"
+                >
+                <button onclick="handleSend()" id="sendBtn">发送</button>
+            </div>
+            <div class="examples">
+                示例：
+                <span class="tag" onclick="setInput('transformer')">transformer</span>
+                <span class="tag" onclick="setInput('deep learning')">deep learning</span>
+                <span class="tag" onclick="setInput('computer vision')">computer vision</span>
+                <span class="tag" onclick="setInput('NLP')">NLP</span>
+                <span class="tag" onclick="setInput('reinforcement learning')">reinforcement learning</span>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+        let loading = false;
+
+        async function handleSend() {
+            const input = document.getElementById('input');
+            const query = input.value.trim();
+            
+            if (!query || loading) return;
+            
+            // 添加用户消息
+            addMessage(query, 'user');
+            input.value = '';
+            loading = true;
+            document.getElementById('sendBtn').disabled = true;
+            
+            try {
+                // 调用搜索 API
+                const response = await axios.post(`${API_URL}/search`, {
+                    query: query,
+                    top_k: 5
+                });
+                
+                const papers = response.data.results || [];
+                
+                // 添加助手消息
+                if (papers.length === 0) {
+                    addMessage('未找到相关论文，请尝试其他关键词', 'assistant');
+                } else {
+                    addMessage(`找到 ${papers.length} 篇相关论文：`, 'assistant', papers);
+                }
+            } catch (error) {
+                console.error('Search error:', error);
+                addMessage('抱歉，搜索出错了。请稍后再试。', 'assistant');
+            } finally {
+                loading = false;
+                document.getElementById('sendBtn').disabled = false;
+                input.focus();
+            }
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                handleSend();
+            }
+        }
+
+        function setInput(text) {
+            const input = document.getElementById('input');
+            input.value = text;
+            input.focus();
+        }
+
+        function addMessage(content, type, papers = []) {
+            const messagesDiv = document.getElementById('messages');
+            const messageEl = document.createElement('div');
+            messageEl.className = `message ${type}`;
+            
+            let html = `<div class="message-content">${escapeHtml(content)}`;
+            
+            if (papers && papers.length > 0) {
+                html += '<div class="papers">';
+                papers.forEach((paper, index) => {
+                    const dateStr = paper.published_date 
+                        ? paper.published_date.substring(0, 7).replace('-', '年') + '月'
+                        : '';
+                    html += `<div class="paper">
+                        <div class="paper-title">
+                            <span>${index + 1}. ${escapeHtml(paper.title || 'N/A')}</span>
+                            ${dateStr ? `<span class="paper-date">📅 ${dateStr}</span>` : ''}
+                        </div>`;
+                    
+                    if (paper.authors) {
+                        const authors = paper.authors.slice(0, 3).join(', ');
+                        html += `<div class="paper-authors">${escapeHtml(authors)}${paper.authors.length > 3 ? ' et al.' : ''}</div>`;
+                    }
+                    
+                    if (paper.abstract) {
+                        const abstract = paper.abstract.substring(0, 150);
+                        html += `<div class="paper-abstract">${escapeHtml(abstract)}...</div>`;
+                    }
+                    
+                    if (paper.score) {
+                        html += `<div class="paper-score">相关度: ${(paper.score * 100).toFixed(1)}%</div>`;
+                    }
+                    
+                    html += '</div>';
+                });
+                html += '</div>';
+            }
+            
+            html += '</div>';
+            messageEl.innerHTML = html;
+            messagesDiv.appendChild(messageEl);
+            
+            // 滚动到底部
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 页面加载完成后聚焦输入框
+        document.getElementById('input').focus();
+    </script>
+</body>
+</html>

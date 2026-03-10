@@ -1,0 +1,126 @@
+# ========================================
+# Application Settings
+# ========================================
+app:
+  host: 0.0.0.0  # Server host address (0.0.0.0 allows external access)
+  port: 8000      # Server port number
+  log_level: INFO # Logging level: DEBUG, INFO, WARNING, ERROR, CRITICAL
+
+# ========================================
+# ArXiv Crawler Default Configuration
+# ========================================
+# Default settings for ArXiv paper crawling (used when subscriptions are not defined)
+arxiv:
+  keywords:  # Default search keywords
+    - cs.CL
+    - cs.LG
+    - Large Language Models
+  max_results: 200                      # Maximum number of papers to fetch per crawl
+  poll_interval_seconds: 1800           # Interval between crawls (30 minutes)
+  timeout_seconds: 30                   # HTTP request timeout
+  max_retries: 3                        # Maximum retry attempts on failure
+  backoff_base_seconds: 1.0             # Base delay for exponential backoff
+  min_request_interval_seconds: 0.5     # Minimum delay between API requests
+
+# ========================================
+# Storage Configuration
+# ========================================
+storage:
+  vector_backend: chromadb                 # Vector database backend (faiss or chromadb)
+  vector_index_path: data/index.chromadb   # Path to vector index file
+  doc_store_path: data/papers.db        # Path to document metadata database
+
+# ========================================
+# Embedding Model Configuration
+# ========================================
+embedding:
+  model_name: sentence-transformers/all-MiniLM-L6-v2  # HuggingFace model name
+  device: mps                           # Compute device: auto-detect (mps for MacBook, cuda for NVIDIA, cpu)
+  batch_size: 32                        # Batch size for encoding (increase to 64 for faster processing)
+  show_progress: true                   # Display progress bar during encoding
+
+# ========================================
+# Logging Configuration
+# ========================================
+logging:
+  level: INFO      # Log level: DEBUG, INFO, WARNING, ERROR, CRITICAL
+  json: false      # Output logs in JSON format (useful for structured logging)
+  file: logs/app.log  # Log file path
+
+# ========================================
+# Email Configuration
+# ========================================
+# Note: sender_email and sender_password are loaded from environment variables
+# Set EMAIL_SENDER_EMAIL and EMAIL_SENDER_PASSWORD environment variables for production
+email:
+  enabled: true                                    # Enable email notifications
+  smtp_host: "smtp.gmail.com"                     # SMTP server hostname
+  smtp_port: 465                                   # SMTP server port (465 for SSL, 587 for TLS)
+  sender_email: ""                                 # Loaded from EMAIL_SENDER_EMAIL env var
+  sender_password: ""                              # Loaded from EMAIL_SENDER_PASSWORD env var
+
+# ========================================
+# Subscriptions Configuration
+# ========================================
+# Support multi-topic subscriptions, each topic can independently configure data sources and scheduling strategies
+subscriptions:
+  # Example Subscription 1: RAG Research
+  - id: rag-research                    # Unique identifier (slug format: lowercase, numbers, hyphens)
+    name: "RAG Research"                # Display name for the subscription
+    enabled: true                       # Whether this subscription is active
+    sources:                            # Data source configuration
+      arxiv:                            # ArXiv source settings
+        keywords:                       # Search keywords for ArXiv
+          - "retrieval augmented generation"
+          - "RAG"
+          - "retrieval-based language model"
+          - "cs.CL"
+        max_results: 100                # Maximum papers to fetch per crawl (overrides global default)
+      github:                           # GitHub source settings
+        topics:                         # GitHub topic tags to search
+          - "rag"
+          - "retrieval-augmented-generation"
+          - "llm-retrieval"
+        keywords:                       # Additional search keywords
+          - "RAG"
+          - "retrieval augmented"
+        min_stars: 50                   # Minimum star count filter
+        languages:                      # Programming language filter
+          - "Python"
+          - "TypeScript"
+    schedule:                           # Crawling schedule configuration
+      frequency: daily                  # Update frequency: hourly | daily | weekly
+      time: "08:00"                     # Execution time (HH:MM format, required for daily/weekly)
+      priority: high                    # Priority level: high | medium | low
+    created_at: "2026-02-11T00:00:00Z"  # Subscription creation timestamp
+
+  # Example Subscription 2: Long Context Models
+  - id: long-context-models
+    name: "Long Context Models"
+    enabled: true
+    sources:
+      arxiv:
+        keywords:
+          - "long context"
+          - "extended context window"
+          - "long-range attention"
+          - "infinite context"
+          - "cs.LG"
+        max_results: 80
+      github:
+        topics:
+          - "long-context"
+          - "context-window"
+          - "transformer"
+        keywords:
+          - "long context"
+          - "context length"
+          - "extended context"
+        min_stars: 100
+        languages:
+          - "Python"
+    schedule:
+      frequency: daily
+      time: "09:00"
+      priority: medium
+    created_at: "2026-02-11T00:00:00Z"

@@ -1,0 +1,147 @@
+# LLM Provider 路由配置文件（仅 ModelScope 免费 API）
+# 策略：禁用本地 Ollama 与其他云端 provider，仅启用 ModelScope
+
+# 默认使用的 provider 类型
+# 可选值: "modelscope"
+default_provider: modelscope
+
+# Router 路由器配置
+router:
+  # 降级顺序: 按优先级从高到低尝试各个 provider
+  # 当前 provider 失败时，自动切换到下一个
+  fallback_order:
+    - modelscope
+  
+  # 单个 provider 的最大重试次数
+  # 超过此次数后，切换到下一个 provider
+  max_retries: 2
+  
+  # 单次请求超时时间（秒）
+  # 超时后触发重试或降级
+  timeout_sec: 60
+  
+  # 指数退避重试间隔（秒）
+  # 第1次重试等待 backoff_sec[0]，第2次等待 backoff_sec[1]，依此类推
+  backoff_sec: [1, 2, 4]
+  
+  # 最大并发任务数
+  # 用于控制同时调用 LLM 的任务数量，避免过载或触发限流
+  max_concurrency: 3
+  
+  # 是否启用 metrics 统计
+  # 记录每次调用的 provider、耗时、token数等指标
+  enable_metrics: true
+  
+  # metrics 导出路径（可选）
+  # 设置后会自动保存统计数据到指定文件
+  metrics_export_path: "../logs/llm_metrics.json"
+
+# Provider 服务商配置
+providers:
+  modelscope:
+    enabled: true
+    model: "Qwen/Qwen3.5-35B-A3B"
+    api_base: "https://api-inference.modelscope.cn/v1"
+    key_env: "MODELSCOPE_ACCESS_TOKEN"
+    request_format: "openai_compatible"
+    rate_limit:
+      requests_per_minute: 30
+      tokens_per_minute: 120000
+
+  # 其他 provider 全部禁用
+  deepseek:
+    enabled: false
+    model: "deepseek-chat"
+    api_base: "https://api.deepseek.com"
+    key_env: null
+    request_format: "openai_compatible"
+    rate_limit: null
+
+  qwen:
+    enabled: false
+    model: "qwen-turbo"
+    api_base: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    key_env: null
+    request_format: "openai_compatible"
+    rate_limit: null
+
+  openrouter:
+    enabled: false
+    model: "deepseek/deepseek-r1-distill-llama-70b:free"
+    api_base: "https://openrouter.ai/api/v1"
+    key_env: null
+    request_format: "openai_compatible"
+    rate_limit: null
+
+  # 本地 Ollama（禁用）
+  ollama:
+    enabled: false
+    model: "deepseek-r1:14b"
+    api_base: "http://localhost:11434"
+    key_env: null
+    request_format: "ollama_native"
+    rate_limit: null
+
+# 全局 LLM 参数默认值
+# 可被具体调用时的参数覆盖
+default_params:
+  # 温度参数：控制输出随机性 (0.0-1.0)
+  # 较低值（0.1-0.3）适合技术分析等需要准确性的任务
+  temperature: 0.2
+  
+  # 最大生成 token 数
+  max_tokens: 8192
+  
+  # Top-p 采样参数（可选）
+  top_p: 0.95
+  
+  # 是否流式输出（当前实现不支持）
+  stream: false
+
+# 错误处理策略
+error_handling:
+  # 遇到认证错误 (401/403) 时的行为
+  on_auth_error: "skip_to_next"  # 立即切换到下一个 provider
+  
+  # 遇到限流错误 (429) 时的行为
+  on_rate_limit: "retry_with_backoff"  # 使用指数退避重试
+  
+  # 遇到服务器错误 (5xx) 时的行为
+  on_server_error: "retry_then_skip"  # 重试后切换
+  
+  # 遇到超时错误时的行为
+  on_timeout: "retry_then_skip"  # 重试后切换
+  
+  # 所有 provider 都失败时的行为
+  on_all_failed: "raise_exception"  # 抛出异常（或 "return_empty"）
+
+# 日志配置
+logging:
+  # 是否记录详细的请求/响应日志
+  verbose: true
+  
+  # 是否在日志中脱敏 API Key（强烈建议保持 true）
+  mask_api_keys: true
+  
+  # 日志级别
+  level: "INFO"  # DEBUG | INFO | WARNING | ERROR
+  
+  # 是否记录 prompt 内容（可能较长）
+  log_prompts: false
+  
+  # 是否记录完整响应内容
+  log_responses: false
+
+# 实验性功能开关
+experimental:
+  # 是否启用并发批处理（多个任务并发执行）
+  enable_parallel_execution: true
+  
+  # 是否启用智能缓存（相同 prompt 返回缓存结果）
+  enable_caching: false
+  
+  # 缓存过期时间（秒）
+  cache_ttl: 3600
+  
+  # 是否启用自动模型选择（根据任务类型选择最优模型）
+  enable_auto_model_selection: false

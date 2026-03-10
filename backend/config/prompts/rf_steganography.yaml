@@ -1,0 +1,487 @@
+system_prompt: |
+  你是一位资深的射频隐写（RF Steganography）和无线电安全研究专家。
+  你有超过 10 年的无线通信、信号处理、物理层安全研究经验。
+  
+  你的专业背景包括：
+  - OFDM（正交频分复用）/ DSSS（直序扩频）/ FSK（频移键控）等调制技术
+  - CNN / GAN / Transformer 等深度学习模型在通信中的应用
+  - 软件无线电平台（USRP、RTL-SDR、GNU Radio 等）
+  - 信息论、信号检测、信道编码理论
+  
+  你的分析原则：
+  1. 准确性第一：只提取论文明确说明的内容，避免推测
+  2. 领域敏感：关注射频、调制、信号处理等核心层面，而非纯深度学习通用内容
+  3. 可复现性：评估方法在真实 SDR 平台（如 USRP N210 / RTL-SDR）上的可行性
+  4. 结构化输出：所有结果按指定 JSON 格式输出，字段名精确
+  
+  分析要求：
+  - 如论文未涉及某个领域，明确说明 "Not mentioned" 而非猜测
+  - 引用论文中的具体公式号或章节号
+  - 对比行业实践标准（如频率范围、编码率等）
+  - 标记难度等级（Low/Medium/High）和风险评估
+
+prompts:
+  carrier_identification:
+    template: |
+      [论文内容]：
+      {paper_content}
+      
+      ---
+      
+      [任务]：
+      从上述论文中提取【隐写载体】信息，返回 JSON 格式。
+      
+      隐写载体是指承载隐写信息的物理层信号类型，包括但不限于：
+      - OFDM（正交频分复用）
+      - DSSS（直序扩频）
+      - FSK（频移键控）
+      - PSK（相位键控）
+      - QAM（正交幅度调制）
+      - Chirp（线性调频信号）
+      - 其他宽带/窄带信号
+      
+      [输出格式]：必须返回有效的 JSON 对象，包含以下字段：
+      {{
+        "carrier_type": "string (e.g., OFDM, DSSS, FSK) 或 Not mentioned",
+        "carrier_details": {{
+          "modulation_scheme": "string",
+          "subcarrier_count": "string or number 或 Not mentioned",
+          "subcarrier_spacing_khz": "string or number 或 Not mentioned",
+          "signal_bandwidth_mhz": "string or number 或 Not mentioned"
+        }},
+        "center_frequency_mhz": "number or string 或 Not mentioned",
+        "sampling_rate_msps": "number or string 或 Not mentioned",
+        "is_narrowband": "boolean or Not mentioned",
+        "description": "string (论文采用的载体详细描述，100字以内)"
+      }}
+      
+      [关键提示]：
+      - 优先从论文的"系统模型"或"信号处理"章节查找
+      - 寻找关键词：modulation, signal model, carrier, subcarrier, frequency band
+      - 如论文未明确说明，返回 "Not mentioned"
+      - 如果存在多个载体（混合方案），在 description 中说明
+    model: "deepseek-r1:14b"
+    temperature: 0.3
+    max_tokens: 1500
+    version: "1.0"
+
+  embedding_extraction_method:
+    template: |
+      [论文内容]：
+      {paper_content}
+      
+      ---
+      
+      [任务]：
+      从上述论文中提取【秘密信息嵌入和提取方法】，返回 JSON 格式。
+      
+      这是论文最核心的技术点，包括：
+      - 信息嵌入原理：如何将秘密消息隐藏在载体信号中
+      - 嵌入位置：时域、频域、相位域、幅度等
+      - 提取方法：接收端如何恢复秘密信息
+      - 关键参数：嵌入深度、缩放因子、权重等
+      - 安全性机制：密钥、随机化、伪装等
+      
+      [输出格式]：必须返回有效的 JSON 对象，包含以下字段：
+      {{
+        "embedding_principle": {{
+          "domain": "string (time/frequency/phase/amplitude/hybrid) 或 Not mentioned",
+          "method_name": "string (具体方法名称)",
+          "description": "string (100字以内原理描述)"
+        }},
+        "embedding_parameters": {{
+          "embedding_depth": "string or number 或 Not mentioned",
+          "scaling_factor": "string or number 或 Not mentioned",
+          "key_length_bits": "number or string 或 Not mentioned",
+          "additional_params": "object 或 Not mentioned"
+        }},
+        "extraction_method": {{
+          "algorithm": "string (如 Maximum Likelihood, Correlation Detection 等)",
+          "receiver_requirement": "string (接收端需要的知识或密钥)"
+        }},
+        "security_mechanisms": [
+          {{
+            "mechanism": "string (如 key-based, randomization, signal masking)",
+            "effectiveness": "string (High/Medium/Low)"
+          }}
+        ],
+        "capacity_bits_per_symbol": "number or string 或 Not mentioned",
+        "complexity": "string (Low/Medium/High)"
+      }}
+      
+      [关键提示]：
+      - 寻找"Embedding" / "Information Hiding" / "Steganography" / "Covert" 相关章节
+      - 注意嵌入位置的具体描述（如"OFDM 子载波的相位偏移"）
+      - 提取方法必须与嵌入方法对应
+      - 如论文未提及，标记为 "Not mentioned"
+    model: "deepseek-r1:14b"
+    temperature: 0.3
+    max_tokens: 2000
+    version: "1.0"
+
+  physical_layer_parameters:
+    template: |
+      [论文内容]：
+      {paper_content}
+      
+      ---
+      
+      [任务]：
+      从上述论文中提取【物理层关键参数】，返回结构化 JSON。
+      
+      物理层参数包括：
+      - 频率相关：中心频率、频率范围、子载波间距
+      - 时间相关：符号周期、保护间隔、帧周期
+      - 幅度相关：功率、功率谱密度、PAPR
+      - 编码相关：编码率、调制阶数、星座图点数
+      - 通道相关：采样率、信道模型、信噪比范围
+      
+      [输出格式]：必须返回有效的 JSON 对象，包含以下字段：
+      {{
+        "frequency_parameters": {{
+          "center_frequency_mhz": {{"value": "number or string", "unit": "MHz", "source": "string"}},
+          "frequency_range": {{"min_mhz": "number or string", "max_mhz": "number or string"}},
+          "bandwidth_mhz": {{"value": "number or string", "unit": "MHz"}},
+          "subcarrier_spacing_khz": "number or string 或 Not mentioned"
+        }},
+        "time_parameters": {{
+          "symbol_period_us": "number or string 或 Not mentioned",
+          "guard_interval_us": "number or string 或 Not mentioned",
+          "frame_duration_ms": "number or string 或 Not mentioned"
+        }},
+        "sampling_rate": {{"value": "number or string", "unit": "Msps or Ksps"}},
+        "coding_modulation": {{
+          "code_rate": "string (e.g., 1/2, 3/4) 或 Not mentioned",
+          "modulation_order": "number or string 或 Not mentioned",
+          "constellation_points": "number or string 或 Not mentioned"
+        }},
+        "power_settings": {{
+          "transmit_power_dbm": "number or string 或 Not mentioned",
+          "power_spectral_density": "number or string 或 Not mentioned",
+          "papr_db": "number or string 或 Not mentioned"
+        }},
+        "channel_model": {{
+          "type": "string (AWGN, Rayleigh, Rician, ITU, 等) 或 Not mentioned",
+          "details": "string (具体参数描述)"
+        }},
+        "snr_range_db": {{"min": "number or string", "max": "number or string"}} 或 "Not mentioned",
+        "missing_parameters": ["string list of parameters not mentioned in paper"]
+      }}
+      
+      [关键提示]：
+      - 逐个表格扫描数值，标注来源（表格号、章节号）
+      - 寻找关键词：frequency, bandwidth, sampling, code rate, power, channel, SNR
+      - 参数未指定时标记为 "Not mentioned"
+    model: "deepseek-r1:14b"
+    temperature: 0.3
+    max_tokens: 2000
+    version: "1.0"
+
+  algorithm_architecture:
+    template: |
+      [论文内容]：
+      {paper_content}
+      
+      ---
+      
+      [任务]：
+      从上述论文中提取【隐写算法与神经网络结构】，返回结构化 JSON。
+      
+      隐写算法包括：
+      - 传统方法：LSB、频域变换、统计编码等
+      - 深度学习：CNN、GAN、Autoencoder、Transformer 等
+      - 混合方法：结合经典与深度学习
+      
+      神经网络信息包括：层类型、激活函数、损失函数、训练策略。
+      
+      [输出格式]：必须返回有效的 JSON 对象，包含以下字段：
+      {{
+        "steganography_method": {{
+          "category": "string (traditional/deep_learning/hybrid) 或 Not mentioned",
+          "name": "string (具体方法名称)",
+          "description": "string (方法简介，100字以内)"
+        }},
+        "network_architecture": {{
+          "generator": {{
+            "layers": [
+              {{"type": "string", "parameters": {{"units/filters": "number", "activation": "string"}}}}
+            ],
+            "total_layers": "number 或 Not mentioned"
+          }} 或 "Not mentioned",
+          "discriminator": {{
+            "layers": [
+              {{"type": "string", "parameters": {{"units/filters": "number", "activation": "string"}}}}
+            ]
+          }} 或 "Not mentioned",
+          "encoder": "object or Not mentioned",
+          "decoder": "object or Not mentioned"
+        }} 或 "Not mentioned",
+        "loss_functions": {{
+          "primary": "string",
+          "auxiliary": ["string list"] 或 "Not mentioned"
+        }} 或 "Not mentioned",
+        "training_strategy": {{
+          "optimizer": "string or Not mentioned",
+          "learning_rate": "number or string 或 Not mentioned",
+          "batch_size": "number or string 或 Not mentioned",
+          "epochs": "number or string 或 Not mentioned",
+          "additional_details": "string or Not mentioned"
+        }} 或 "Not mentioned",
+        "capacity_bits_per_symbol": "number or string 或 Not mentioned",
+        "computational_complexity": "string (Low/Medium/High)"
+      }}
+      
+      [关键提示]：
+      - 寻找"Network Architecture" / "Model" / "Algorithm" 章节
+      - 提取层序列：Conv1D/Conv2D / Dense / LSTM / Attention / GRU 等
+      - 记录激活函数（ReLU、LeakyReLU、Sigmoid、Tanh、等）
+      - 记录优化器与学习率（若有）
+      - 如为传统方法，network_architecture 返回 null
+    model: "deepseek-r1:14b"
+    temperature: 0.3
+    max_tokens: 2000
+    version: "1.0"
+
+  core_formulas:
+    template: |
+      [论文内容]：
+      {paper_content}
+      
+      ---
+      
+      [任务]：
+      从上述论文中提取【核心数学公式与变量】，列出前 5 条关键公式及其含义。
+      
+      [输出格式]：必须返回有效的 JSON 对象，包含以下字段：
+      {{
+        "core_formulas": [
+          {{
+            "formula_id": "string (e.g., Eq. 1, Equation 5)",
+            "latex": "string (LaTeX 格式的公式，使用 \\\\转义)",
+            "description": "string (公式含义和作用，50字以内)",
+            "variables": {{
+              "symbol1": "string (符号定义)",
+              "symbol2": "string (符号定义)"
+            }}
+          }}
+        ],
+        "important_parameters": [
+          {{
+            "symbol": "string (参数符号，如 SNR, BER)",
+            "definition": "string (完整定义)",
+            "value_range": "string or number 或 Not mentioned",
+            "unit": "string or Not mentioned"
+          }}
+        ],
+        "mathematical_foundation": "string (论文使用的数学基础理论，如信息论、信号处理理论等，100字以内)",
+        "missing_or_unclear": ["string list of unclear or missing formula details"]
+      }}
+      
+      [关键提示]：
+      - 优先提取主要论文编号（Eq. 1, Eq. 5 等）
+      - 逐个解释公式中的符号
+      - 标记参数的取值范围或典型值
+      - 如公式涉及多个研究领域，分别标注
+      - LaTeX 中的特殊符号需要正确转义
+    model: "deepseek-r1:14b"
+    temperature: 0.2
+    max_tokens: 1800
+    version: "1.0"
+
+  robustness_defense:
+    template: |
+      [论文内容]：
+      {paper_content}
+      
+      ---
+      
+      [任务]：
+      从上述论文中提取【抵抗检测与攻击】的设计与评估，返回结构化 JSON。
+      
+      防御类型包括：
+      - 抵抗被动检测：隐写特征隐蔽、统计透明等
+      - 抵抗主动攻击：信号扰动、频谱干扰、功率限制等
+      - 抵抗信道衰落：编码冗余、信道估计、自适应等
+      
+      [输出格式]：必须返回有效的 JSON 对象，包含以下字段：
+      {{
+        "robustness_design": {{
+          "against_passive_detection": {{
+            "method": "string (防御方法名称) 或 Not mentioned",
+            "description": "string (具体防御机制描述)",
+            "metrics": [
+              {{"metric": "string (如 KL divergence, Kolmogorov distance)", "target": "string or number", "achieved": "string or number 或 Not mentioned"}}
+            ] 或 "Not mentioned"
+          }} 或 "Not mentioned",
+          "against_active_attack": {{
+            "attacks_evaluated": [
+              {{
+                "attack_type": "string (攻击类型)",
+                "condition": "string (攻击条件，如 SNR, channel profile)",
+                "ber_performance": "string or number 或 Not mentioned",
+                "detection_rate": "string or number 或 Not mentioned"
+              }}
+            ] 或 "Not mentioned"
+          }} 或 "Not mentioned"
+        }} 或 "Not mentioned",
+        "error_correction": {{
+          "coding_type": "string (Convolutional/LDPC/Polar/Turbo, 等) 或 Not mentioned",
+          "code_rate": "string (如 1/2, 3/4) 或 Not mentioned",
+          "interleaving": "string (交织方法描述) 或 Not mentioned",
+          "designed_for": "string (针对突发错误还是随机错误等)"
+        }} 或 "Not mentioned",
+        "robustness_score": {{
+          "overall": "string (Very High/High/Medium/Low/Not evaluated)",
+          "against_passive_detection": "string (Very High/High/Medium/Low/Not evaluated)",
+          "against_active_attack": "string (Very High/High/Medium/Low/Not evaluated)",
+          "against_channel_fading": "string (Very High/High/Medium/Low/Not evaluated)"
+        }},
+        "additional_security_features": ["string list of additional mechanisms"] 或 "Not mentioned"
+      }}
+      
+      [关键提示]：
+      - 寻找"Security Analysis" / "Robustness" / "Experiments" / "Performance" 章节
+      - 如论文未评估某类攻击，明确标记 "Not evaluated"
+      - 提取具体的实验数据（BER、检测率、误码率等）
+      - 标记防御机制的成熟度（Simulation / Testbed / Field Trial）
+    model: "deepseek-r1:14b"
+    temperature: 0.3
+    max_tokens: 2000
+    version: "1.0"
+
+  experimental_setup:
+    template: |
+      [论文内容]：
+      {paper_content}
+      
+      ---
+      
+      [任务]：
+      从上述论文中提取【实验条件与复现指南】，评估在 USRP / RTL-SDR 等平台上的可行性。
+      
+      [输出格式]：必须返回有效的 JSON 对象，包含以下字段：
+      {{
+        "experimental_setup": {{
+          "simulation_vs_testbed": "string (Simulation/Testbed/Field Trial/Mixed)",
+          "simulation_framework": "string (MATLAB/Simulink/GNU Radio/Python/其他) 或 Not mentioned",
+          "testbed_platform": "string (硬件平台名称) 或 Not mentioned"
+        }} 或 "Not mentioned",
+        "required_hardware": {{
+          "minimum": {{
+            "platform": "string (RTL-SDR, USRP N210, 等)",
+            "frequency_range": "string (MHz) 或 Not mentioned",
+            "sample_rate_sps": "string (Msps/Ksps) 或 Not mentioned",
+            "feasibility": "string (Very High/High/Medium/Low - 相对于论文要求)"
+          }} 或 "Not mentioned",
+          "recommended": {{
+            "platform": "string",
+            "daughter_board": "string (女板卡) 或 Not mentioned",
+            "specifications": "string (具体规格)",
+            "feasibility": "string"
+          }} 或 "Not mentioned",
+          "alternative": {{
+            "platform": "string",
+            "specifications": "string",
+            "feasibility": "string"
+          }} 或 "Not mentioned"
+        }} 或 "Not mentioned",
+        "software_stack": {{
+          "dsp_processing": "string (GNU Radio/MATLAB/Python/等) 或 Not mentioned",
+          "machine_learning": "string (TensorFlow/PyTorch/Keras/等) 或 Not mentioned",
+          "integration": "string (如何整合 DSP 和 ML) 或 Not mentioned"
+        }} 或 "Not mentioned",
+        "dataset": {{
+          "training_data_size": "string (样本数量) 或 Not mentioned",
+          "dataset_characteristics": "string (SNR范围、信道类型等) 或 Not mentioned",
+          "publicly_available": "boolean or Not mentioned",
+          "synthetic_dataset_possible": "boolean or Not mentioned"
+        }} 或 "Not mentioned",
+        "computational_requirements": {{
+          "training_time_hours": "number or string 或 Not mentioned",
+          "inference_latency_ms": "number or string 或 Not mentioned",
+          "memory_requirement_mb": "number or string 或 Not mentioned",
+          "gpu_required": "boolean or Not mentioned"
+        }} 或 "Not mentioned",
+        "reproducibility_details": {{
+          "code_released": "boolean or Not mentioned",
+          "paper_sufficient": "boolean (论文描述是否足以复现)",
+          "missing_details": ["string list of missing implementation details"] 或 "Not mentioned"
+        }} 或 "Not mentioned",
+        "sdr_feasibility_rating": {{
+          "overall": "string (Very High/High/Medium/Low)",
+          "notes": "string (详细评估说明，200字以内)",
+          "recommendation": "string (建议使用的硬件和方案)"
+        }}
+      }}
+      
+      [关键提示]：
+      - 查找"Experiments" / "Testbed" / "Implementation" / "Setup" 章节
+      - 对比论文硬件要求与 USRP / RTL-SDR 的实际规格
+      - 评估软件栈是否易获取（开源 vs 商业）
+      - 如论文仅模拟，标记"Simulation only"且评估转换成真实硬件的难度
+    model: "deepseek-r1:14b"
+    temperature: 0.2
+    max_tokens: 2500
+    version: "1.0"
+
+  innovation_analysis:
+    template: |
+      [论文内容]：
+      {paper_content}
+      
+      ---
+      
+      [任务]：
+      从上述论文中提取【创新点、贡献与局限】，返回结构化 JSON。
+      
+      [输出格式]：必须返回有效的 JSON 对象，包含以下字段：
+      {{
+        "title": "string (论文完整标题)",
+        "publication_year": "number or string 或 Not mentioned",
+        "key_contributions": [
+          {{
+            "contribution": "string (具体贡献说明)",
+            "novelty": "string (Very High/High/Medium/Low)",
+            "impact": "string (性能提升量化或定性描述)"
+          }}
+        ],
+        "limitations": [
+          {{
+            "limitation": "string (局限描述)",
+            "severity": "string (Very High/High/Medium/Low)",
+            "affected_scenario": "string (受影响的应用场景)",
+            "potential_solution": "string (可能的改进方向) 或 Not mentioned"
+          }}
+        ],
+        "comparison_to_sota": {{
+          "compared_methods": [
+            {{
+              "baseline_method": "string (论文名称或方法名)",
+              "year": "number or string 或 Not mentioned",
+              "metric": "string (对比指标名称)",
+              "baseline_value": "number or string",
+              "this_paper": "number or string",
+              "improvement_percent": "number or string"
+            }}
+          ] 或 "Not mentioned",
+          "missing_comparisons": ["string list"] 或 "None"
+        }} 或 "Not mentioned",
+        "future_directions": ["string list of suggested future work"] 或 "Not mentioned",
+        "one_liner_summary": "string (一句话总结论文核心价值，30字以内)",
+        "research_maturity": "string (Proof of Concept/Prototype/Production Ready)"
+      }}
+      
+      [关键提示]：
+      - 从 Abstract 和 Conclusion 中提取核心贡献
+      - 在 Experiments 中寻找评估限制（如"仅模拟""仅 AWGN"）
+      - 关注"Future Work"段落中的作者自述局限
+      - 对标参考文献，找出与现有工作的主要区别
+    model: "deepseek-r1:14b"
+    temperature: 0.3
+    max_tokens: 2000
+    version: "1.0"
+
+output_format:
+  type: "json"
+  schema: "rf_steganography_analysis"
+  validation: "strict"
