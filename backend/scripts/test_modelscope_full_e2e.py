@@ -189,17 +189,61 @@ def main() -> int:
         )
 
         subject = f"[E2E验证] Crawl→ModelScope→Email {datetime.now().strftime('%Y-%m-%d %H:%M')}"
-        preview = html.escape(md_report[:2000])
-        html_content = (
-            "<h2>ModelScope E2E 验证结果</h2>"
-            f"<p><b>Crawl:</b> {'PASS' if result['crawl_ok'] else 'FAIL'}</p>"
-            f"<p><b>Analysis:</b> {'PASS' if result['analysis_ok'] else 'FAIL'} "
-            f"({success_tasks}/8 tasks)</p>"
-            f"<p><b>Report:</b> {'PASS' if result['report_ok'] else 'FAIL'}</p>"
-            f"<p><b>Paper:</b> {html.escape(result.get('paper_title', 'N/A'))}</p>"
-            "<hr/><pre style='white-space: pre-wrap;'>"
-            f"{preview}</pre>"
-        )
+
+        # Convert markdown report to HTML for better readability in email clients
+        try:
+            import markdown2
+            report_html = markdown2.markdown(
+            md_report,
+            extras=["fenced-code-blocks", "tables", "break-on-newline", "code-friendly"],
+            )
+        except Exception:
+            # Fallback: preserve line breaks if markdown conversion is unavailable
+            report_html = f"<pre style='white-space: pre-wrap; line-height: 1.7;'>{html.escape(md_report)}</pre>"
+
+        pre_email_ok = all([result["crawl_ok"], result["analysis_ok"], result["report_ok"]])
+        status_color = "#52c41a" if pre_email_ok else "#ff4d4f"
+        html_content = f"""<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <style>
+        body {{ font-family: 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif; background: #f5f7fb; color: #222; }}
+        .container {{ max-width: 900px; margin: 24px auto; background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e9ecef; }}
+        .header {{ padding: 20px 24px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; }}
+        .header h2 {{ margin: 0; font-size: 24px; }}
+        .meta {{ padding: 18px 24px; border-bottom: 1px solid #f0f0f0; }}
+        .pill {{ display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #fff; background: {status_color}; margin-right: 8px; }}
+        .meta p {{ margin: 8px 0; }}
+        .content {{ padding: 24px; }}
+        .content h1 {{ font-size: 24px; color: #334155; border-left: 4px solid #6366f1; padding-left: 10px; }}
+        .content h2 {{ font-size: 20px; color: #4338ca; margin-top: 24px; }}
+        .content h3 {{ font-size: 18px; color: #475569; margin-top: 18px; }}
+        .content p {{ line-height: 1.8; }}
+        .content pre {{ background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; overflow-x: auto; }}
+        .content code {{ background: #f1f5f9; color: #be185d; padding: 2px 5px; border-radius: 4px; }}
+        .note {{ margin-top: 14px; padding: 10px 12px; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 8px; font-size: 13px; }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>ModelScope E2E 验证结果</h2>
+        </div>
+        <div class="meta">
+            <span class="pill">{'PASS' if pre_email_ok else 'FAIL'}</span>
+            <span class="pill" style="background:#1677ff">Report: {'PASS' if result['report_ok'] else 'FAIL'}</span>
+            <p><b>Paper:</b> {html.escape(result.get('paper_title', 'N/A'))}</p>
+            <p><b>Analysis:</b> {'PASS' if result['analysis_ok'] else 'FAIL'} ({success_tasks}/8 tasks)</p>
+            <p><b>Crawl:</b> {'PASS' if result['crawl_ok'] else 'FAIL'}</p>
+        </div>
+        <div class="content">
+            {report_html}
+            <div class="note">说明：邮件客户端通常不支持直接渲染 LaTeX。公式将以代码形式展示，可复制到 LaTeX/Markdown 工具中查看。</div>
+        </div>
+    </div>
+</body>
+</html>"""
 
         result["email_ok"] = email_service._send_email(target, subject, html_content)
         if not result["email_ok"]:

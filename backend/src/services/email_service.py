@@ -1,6 +1,7 @@
 """Email service for sending paper digest notifications."""
 import smtplib
 import html
+import re
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from datetime import datetime, timedelta
@@ -586,9 +587,10 @@ class EmailService:
                 
                 # Convert Markdown to HTML
                 if report_markdown:
+                    report_markdown = self._normalize_markdown_for_email(report_markdown)
                     report_html = markdown2.markdown(
                         report_markdown,
-                        extras=["fenced-code-blocks", "tables", "break-on-newline"]
+                        extras=["fenced-code-blocks", "tables", "break-on-newline", "code-friendly"]
                     )
                 else:
                     report_html = "<p>暂无报告内容</p>"
@@ -810,13 +812,16 @@ class EmailService:
       <p style="margin-top: 10px; font-size: 14px; color: #6c757d;">
         每篇报告包含：载体识别、嵌入提取方法、物理层参数、算法架构、核心公式、鲁棒性分析、实验设置、创新点分析
       </p>
+            <p style="margin-top: 8px; font-size: 13px; color: #6c757d;">
+                说明：多数邮件客户端不支持直接渲染 LaTeX 数学公式，已自动以代码块形式展示，便于复制到 LaTeX/Markdown 工具中查看。
+            </p>
     </div>
 
     {papers_html}
 
     <div class="footer">
       <p><strong>📧 本邮件由 Real-Time Paper Reviewer 自动发送</strong></p>
-      <p>深度分析基于 Ollama LLM 技术，旨在帮助您快速理解论文核心内容</p>
+            <p>深度分析基于 ModelScope API，旨在帮助您快速理解论文核心内容</p>
       <p>如需取消订阅或调整推送频率，请登录网页端进行管理</p>
     </div>
   </div>
@@ -828,6 +833,37 @@ class EmailService:
         except Exception as e:
             logger.exception("Error building HTML report", error=str(e))
             return "<h1>报告生成失败</h1><p>请联系管理员</p>"
+
+    @staticmethod
+    def _normalize_markdown_for_email(markdown_text: str) -> str:
+        """Normalize markdown for better email client compatibility.
+
+        Email clients generally do not support JS-based math rendering.
+        This method converts LaTeX delimiters to readable markdown forms:
+        - $$...$$ -> fenced code block with `latex`
+        - $...$   -> inline code
+        """
+        if not markdown_text:
+            return ""
+
+        normalized = markdown_text.replace("\r\n", "\n")
+
+        # Display math block: $$ ... $$ -> ```latex ... ```
+        normalized = re.sub(
+            r"\$\$(.*?)\$\$",
+            lambda m: f"\n```latex\n{m.group(1).strip()}\n```\n",
+            normalized,
+            flags=re.DOTALL,
+        )
+
+        # Inline math: $ ... $ -> `...`
+        normalized = re.sub(
+            r"(?<!\$)\$([^\$\n]+?)\$(?!\$)",
+            lambda m: f"`{m.group(1).strip()}`",
+            normalized,
+        )
+
+        return normalized
 
     def _build_plaintext_fallback(self, paper_reports: List[Dict[str, Any]]) -> str:
         """Build plain text fallback when markdown2 is not available.
@@ -895,6 +931,11 @@ class EmailService:
             message["From"] = self.sender_email
             message["To"] = recipient
             
+            # Attach plain text part for email clients with limited HTML support
+            plain_text = re.sub(r"<[^>]+>", "", html_content)
+            text_part = MIMEText(plain_text, "plain", "utf-8")
+            message.attach(text_part)
+
             # Attach HTML content
             html_part = MIMEText(html_content, "html", "utf-8")
             message.attach(html_part)
